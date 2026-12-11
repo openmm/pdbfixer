@@ -21,7 +21,7 @@ Protein Data Bank (PDB or PDBx/mmCIF) files often have a number of problems that
     <li>For membrane proteins, you may also need to add a lipid membrane.</li>
 </ol>
 
-PDBFixer can fix all of these problems for you in a fully automated way.  You simply select a file, tell it which problems to fix, and it does everything else.
+PDBFixer can fix all of these problems for you in a fully automated way.  You simply select a file, tell it which problems to fix, and it does everything else.  Through its Python API, it can also mutate residues to create mutant proteins.
 <p>
 PDBFixer can be used in three different ways: as a desktop application with a graphical user interface; as a command line application; or as a Python API.  This allows you to use it in whatever way best matches your own needs for flexibility, ease of use, and scriptability.  The following sections describe how to use it in each of these ways.
 
@@ -188,6 +188,16 @@ If you want to remove heterogens, call
 <p>
 The argument specifies whether to keep water molecules.  <tt>False</tt> removes all heterogens including water.  <tt>True</tt> keeps water molecules while removing all other heterogens.
 
+<h3>Mutate Residues</h3>
+
+If you want to apply amino acid mutations to a chain, call
+<p>
+<tt>fixer.applyMutations(mutations, chain_id)</tt>
+<p>
+where <tt>mutations</tt> is a list of strings specifying the substitutions to apply and <tt>chain_id</tt> is the string ID of the chain to mutate.  Each string in <tt>mutations</tt> must use three-letter residue codes in the format <tt>OLD-RESNUM-NEW</tt>.  For example, <tt>'ALA-133-GLY'</tt> mutates alanine 133 to glycine.  If a residue has an insertion code, append it to the residue number (for example, <tt>'GLY-9A-ALA'</tt>).  If a target residue is not a standard amino acid and no template has been registered for it with <tt>registerTemplate()</tt>, PDBFixer will automatically attempt to download a template for it from the PDB Chemical Component Dictionary.
+<p>
+Like <tt>replaceNonstandardResidues()</tt>, <tt>applyMutations()</tt> removes hydrogens and any heavy atoms that do not belong in the target residue, but it does <i>not</i> add atoms that are missing from the original residue.  Those atoms are added when you subsequently call <tt>findMissingAtoms()</tt> and <tt>addMissingAtoms()</tt>.  Calling <tt>applyMutations()</tt> after <tt>findMissingResidues()</tt> ensures that missing residues are still matched against the original <tt>SEQRES</tt> records, and calling it after <tt>replaceNonstandardResidues()</tt> and <tt>removeHeterogens()</tt> avoids reverting or deleting mutations to nonstandard residues.
+
 <h3>Add Missing Heavy Atoms</h3>
 
 To add missing heavy atoms, call
@@ -197,7 +207,7 @@ fixer.addMissingAtoms()
 </pre></tt>
 <tt>findMissingAtoms()</tt> identifies all missing heavy atoms and stores them into two fields called <tt>missingAtoms</tt> and <tt>missingTerminals</tt>.  Each of these is a dictionary whose keys are <tt>Residue</tt> objects and whose values are lists of atom names.  <tt>missingAtoms</tt> contains standard atoms that should be present in any residue of that type, while <tt>missingTerminals</tt> contains missing terminal atoms that should be present at the start or end of a chain.  You are free to remove atoms from these dictionaries before continuing, if you want to prevent certain atoms from being added.
 <p>
-<tt>addMissingAtoms()</tt> is the point at which all heavy atoms get added.  This includes the ones identified by <tt>findMissingAtoms()</tt> as well as the missing residues identified by <tt>findMissingResidues()</tt>.  Also, if you used <tt>replaceNonstandardResidues()</tt> to modify any residues, that will have removed any atoms that do not belong in the replacement residue, but it will <i>not</i> have added ones that are missing from the original residue.  <tt>addMissingAtoms()</tt> is the point when those get added.
+<tt>addMissingAtoms()</tt> is the point at which all heavy atoms get added.  This includes the ones identified by <tt>findMissingAtoms()</tt> as well as the missing residues identified by <tt>findMissingResidues()</tt>.  Also, if you used <tt>replaceNonstandardResidues()</tt> or <tt>applyMutations()</tt> to modify any residues, that will have removed any atoms that do not belong in the replacement residue, but it will <i>not</i> have added ones that are missing from the original residue.  <tt>addMissingAtoms()</tt> is the point when those get added.
 
 <h3>Add Missing Hydrogens</h3>
 
@@ -281,6 +291,15 @@ fixer.nonstandardResidues = [(residue, 'ALA') for residue, replacement in fixer.
 <span style="color:grey">fixer.replaceNonstandardResidues()</span>
 </pre></tt>
 
+Suppose you want to mutate alanine 57 to leucine and serine 56 to alanine in chain A, then add the missing sidechain atoms and hydrogens:
+<tt><pre>
+<span style="color:grey">fixer.removeHeterogens(True)</span>
+fixer.applyMutations(['ALA-57-LEU', 'SER-56-ALA'], 'A')
+<span style="color:grey">fixer.findMissingAtoms()
+fixer.addMissingAtoms()
+fixer.addMissingHydrogens(7.0)</span>
+</pre></tt>
+
 <h3>Nonstandard Residues</h3>
 
 PDBFixer knows how to build all the standard amino acids and nucleotides.  If you want to apply it to other residues, you need to tell it how.  This is done by defining templates.
@@ -291,7 +310,7 @@ A template is a description of a residue: what atoms it contains, how they are b
 fixer.downloadTemplate('SEC')
 </pre></tt>
 
-Now you can call other methods such as <tt>findMissingAtoms()</tt>, <tt>addMissingAtoms()</tt>, and <tt>addMissingHydrogens()</tt> in the usual way.  PDBFixer will fix problems in the SEC residue exactly as it does for standard ones.
+Now you can call other methods such as <tt>applyMutations()</tt>, <tt>findMissingAtoms()</tt>, <tt>addMissingAtoms()</tt>, and <tt>addMissingHydrogens()</tt> in the usual way.  PDBFixer will fix problems in the SEC residue (or mutate other residues to it) exactly as it does for standard ones.
 <p/>
 If your structure contains molecules or residues that are not present in the PDB Chemical Component Dictionary, you can still add templates for them, but you need to define them yourself.  This is done by calling <tt>registerTemplate()</tt>.  It takes two required arguments: an OpenMM Topology object describing the structure of the residue, and a list of positions describing a typical conformation of the residue.  These can be easily obtained from, for example, a PDB or PDBx/mmCIF file containing just the single residue.
 
