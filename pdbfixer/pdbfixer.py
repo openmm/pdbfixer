@@ -854,6 +854,8 @@ class PDBFixer(object):
         if chainIndices == None:
             chainIndices = list()
         if chainIds != None:
+            # Keep the caller's index selection unchanged when combining it with IDs.
+            chainIndices = list(chainIndices)
             # Add all chains that match the selection to the list.
             for (chainNumber, chain) in enumerate(allChains):
                 if chain.id in chainIds:
