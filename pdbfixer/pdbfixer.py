@@ -1397,7 +1397,15 @@ class PDBFixer(object):
         >>> fixer.addMissingHydrogens(pH=8.0)
         """
         extraDefinitions = self._downloadNonstandardDefinitions()
-        variants = [self._describeVariant(res, extraDefinitions) for res in self.topology.residues()]
+        # Residue.bonds() scans the whole topology.  Find the externally bonded
+        # atoms once for all downloaded definitions and registered templates.
+        externalAtoms = set()
+        if extraDefinitions or self.templates.keys() - self._standardTemplates:
+            for atom1, atom2 in self.topology.bonds():
+                if atom1.residue != atom2.residue:
+                    externalAtoms.add(atom1)
+                    externalAtoms.add(atom2)
+        variants = [self._describeVariant(res, extraDefinitions, externalAtoms) for res in self.topology.residues()]
         modeller = app.Modeller(self.topology, self.positions)
         modeller.addHydrogens(pH=pH, forcefield=forcefield, variants=variants, platform=self.platform)
         self.topology = modeller.topology
@@ -1423,7 +1431,7 @@ class PDBFixer(object):
                 definitions[name] = (atoms, bonds)
         return definitions
 
-    def _describeVariant(self, residue, definitions):
+    def _describeVariant(self, residue, definitions, externalAtoms):
         """Build the variant description to pass to addHydrogens() for a residue."""
         if residue.name not in self._standardTemplates and self._getTemplate(residue.name) is not None:
             # The user has registered a template for this residue.  Use the hydrogens from it.
@@ -1459,7 +1467,6 @@ class PDBFixer(object):
 
         variant = []
         definitionAtoms = dict((atom[0], atom) for atom in atoms)
-        topologyBonds = list(residue.bonds())
         for name1, name2 in bonds:
             if definitionAtoms[name1][1] == 'H':
                 h, parent = name1, name2
@@ -1470,18 +1477,7 @@ class PDBFixer(object):
             if definitionAtoms[h][2]:
                 # The hydrogen is marked as a leaving atom.  Omit it if the parent is not present,
                 # or if the parent has an external bond.
-                if parent not in topologyHeavy:
-                    continue
-                parentAtom = topologyHeavy[parent]
-                exclude = False
-                for atom1, atom2 in topologyBonds:
-                    if atom1 == parentAtom and atom2.residue != residue:
-                        exclude = True
-                        break
-                    if atom2 == parentAtom and atom1.residue != residue:
-                        exclude = True
-                        break
-                if exclude:
+                if parent not in topologyHeavy or topologyHeavy[parent] in externalAtoms:
                     continue
             variant.append((h, parent))
         return variant
