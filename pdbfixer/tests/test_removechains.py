@@ -35,3 +35,8 @@ def test_removechain_indices(file_content):
     remove_chains_and_verify(file_content, ['B', 'D', 'B', 'A'], chainIndices=[2, 3])
     remove_chains_and_verify(file_content, ['D', 'C', 'B', 'A'], chainIndices=[0, 2])
     remove_chains_and_verify(file_content, [], chainIndices=[0, 1, 2, 3, 4, 5])
+
+def test_removechain_combined_selection(file_content):
+    indices = [0]
+    remove_chains_and_verify(file_content, ['D', 'C', 'B'], chainIndices=indices, chainIds=['A'])
+    assert indices == [0]
