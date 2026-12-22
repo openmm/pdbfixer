@@ -14,6 +14,8 @@ PDBFixer is an easy to use application for fixing problems in Protein Data Bank 
 - Delete unwanted heterogens.
 - Build a water box for explicit solvent simulations.
 
+Through its Python API, it can also mutate residues (`applyMutations()`) to create mutant proteins.
+
 See our [manual](https://htmlpreview.github.io/?https://github.com/openmm/pdbfixer/blob/master/Manual.html)
 
 ## Installation
