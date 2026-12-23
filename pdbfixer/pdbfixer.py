@@ -375,7 +375,7 @@ class PDBFixer(object):
             file.close()
             file = StringIO(contents)
             if _guessFileFormat(file, url) == 'pdbx':
-                self._initializeFromPDBx(contents)
+                self._initializeFromPDBx(file)
             else:
                 self._initializeFromPDB(StringIO(contents))
 
