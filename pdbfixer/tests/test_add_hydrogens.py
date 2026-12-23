@@ -43,6 +43,30 @@ def test_registered_template():
         if residue.name == 'CAS':
             assert count == 9
 
+def test_leaving_hydrogens_on_both_ends_of_external_bond(monkeypatch):
+    """Only the two atoms participating in the external bond lose their leaving hydrogen."""
+    fixer = pdbfixer.PDBFixer(filename=(Path(__file__).parent / "data" / "CAS.pdb").as_posix())
+    topology = app.Topology()
+    chain = topology.addChain()
+    carbons = []
+    for i in range(3):
+        residue = topology.addResidue('LIG', chain)
+        carbon = topology.addAtom('C', app.element.carbon, residue)
+        oxygen = topology.addAtom('O', app.element.oxygen, residue)
+        topology.addBond(carbon, oxygen)
+        carbons.append(carbon)
+    topology.addBond(carbons[0], carbons[1])
+    fixer.topology = topology
+    fixer.positions = fixer.positions[:6]
+    atoms = [('C', 'C', False), ('O', 'O', False), ('H', 'H', True)]
+    monkeypatch.setattr(fixer, '_downloadNonstandardDefinitions', lambda: {'LIG': (atoms, [('C', 'O'), ('C', 'H')])})
+
+    def checkVariants(self, variants, **kwargs):
+        assert variants == [[], [], [('H', 'C')]]
+
+    monkeypatch.setattr(app.Modeller, 'addHydrogens', checkVariants)
+    fixer.addMissingHydrogens()
+
 def test_end_caps():
     """Test adding hydrogens to a chain capped with ACE and NME."""
     fixer = pdbfixer.PDBFixer(filename=(Path(__file__).parent / "data" / "alanine-dipeptide.pdb").as_posix())
